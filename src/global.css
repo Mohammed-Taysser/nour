@@ -1,9 +1,70 @@
-:root {
-  --font-display:
-    Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
-    Segoe UI Symbol, Noto Color Emoji;
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
-  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
-  --font-serif: Georgia, 'Times New Roman', serif;
+@import 'tailwindcss';
+@import 'uniwind';
+
+/*
+ * Theme tokens. Keep in sync with src/theme/tokens.ts (used where a raw color
+ * value is needed in JS, e.g. Mushaf glyph color and navigation chrome).
+ * Every theme must define the same variables.
+ */
+@layer theme {
+  :root {
+    /* light/dark mirror paper/night so system themes render correctly. */
+    @variant light {
+      --color-bg: #f7f1e3;
+      --color-surface: #fbf7ee;
+      --color-ink: #2b2620;
+      --color-muted: #7a6f60;
+      --color-line: #e4dac6;
+      --color-accent: #2f5d50;
+      --color-accent-soft: #2f5d501f;
+      --color-gold: #a8834a;
+    }
+    @variant dark {
+      --color-bg: #14130f;
+      --color-surface: #1c1b16;
+      --color-ink: #d9d1bf;
+      --color-muted: #8f8778;
+      --color-line: #2c2a23;
+      --color-accent: #7fa897;
+      --color-accent-soft: #7fa89724;
+      --color-gold: #b99a62;
+    }
+    @variant paper {
+      --color-bg: #f7f1e3;
+      --color-surface: #fbf7ee;
+      --color-ink: #2b2620;
+      --color-muted: #7a6f60;
+      --color-line: #e4dac6;
+      --color-accent: #2f5d50;
+      --color-accent-soft: #2f5d501f;
+      --color-gold: #a8834a;
+    }
+    @variant sepia {
+      --color-bg: #eedfc4;
+      --color-surface: #f4e8d2;
+      --color-ink: #3b2f22;
+      --color-muted: #7d6a52;
+      --color-line: #dcc9a6;
+      --color-accent: #5b4a2e;
+      --color-accent-soft: #5b4a2e1f;
+      --color-gold: #9a7440;
+    }
+    @variant night {
+      --color-bg: #14130f;
+      --color-surface: #1c1b16;
+      --color-ink: #d9d1bf;
+      --color-muted: #8f8778;
+      --color-line: #2c2a23;
+      --color-accent: #7fa897;
+      --color-accent-soft: #7fa89724;
+      --color-gold: #b99a62;
+    }
+  }
+}
+
+@theme {
+  --font-ui: 'IBMPlexSansArabic_400Regular';
+  --font-ui-medium: 'IBMPlexSansArabic_500Medium';
+  --font-ui-semibold: 'IBMPlexSansArabic_600SemiBold';
+  --font-quran: 'UthmanicHafs';
 }
