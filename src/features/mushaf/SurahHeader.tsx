@@ -17,7 +17,9 @@ export const SurahHeader = memo(function SurahHeader({ name, width, height, font
   const inset = 3;
   const finial = (x: number) => `M${x} ${h / 2 - 5} L${x + 5} ${h / 2} L${x} ${h / 2 + 5} L${x - 5} ${h / 2} Z`;
   return (
-    <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="header">
+    <View
+      style={{ width, height, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' }}
+      accessibilityRole="header">
       <Svg width={width} height={h} style={{ position: 'absolute' }}>
         <Rect x={0.5} y={0.5} width={width - 1} height={h - 1} rx={h / 2} stroke={c.gold} strokeWidth={1} fill="none" />
         <Rect
@@ -48,7 +50,7 @@ export const Basmala = memo(function Basmala({ height, fontSize }: { height: num
   return (
     <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>
       <Text
-        style={{ fontFamily: FONTS.quran, fontSize: fontSize * 0.98, color: c.ink, includeFontPadding: false }}
+        style={{ fontFamily: FONTS.quran, fontSize: fontSize * 1.08, color: c.ink, includeFontPadding: false }}
         allowFontScaling={false}>
         بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
       </Text>

@@ -16,9 +16,11 @@ export type SearchHit = {
 };
 
 /** Direct navigation targets derived from the query. */
+type SurahNames = { nameAr: string; nameSimple: string };
+
 export type Jump =
-  | { kind: 'ayah'; surah: number; ayah: number; page: number; ayahId: number }
-  | { kind: 'surah'; surah: number; page: number }
+  | ({ kind: 'ayah'; surah: number; ayah: number; page: number; ayahId: number } & SurahNames)
+  | ({ kind: 'surah'; surah: number; page: number } & SurahNames)
   | { kind: 'juz'; juz: number; page: number }
   | { kind: 'page'; page: number };
 
@@ -36,9 +38,13 @@ const AYAH_COLUMNS = `a.id, a.surah, a.ayah, a.page, a.page_end, a.juz, a.hizb, 
   a.text_uthmani, a.text_hafs, a.text_imlaei`;
 
 async function jumpsFor(db: QueryRunner, q: ParsedQuery): Promise<Jump[]> {
-  const surahPage = async (surah: number) =>
-    (await db.getFirstAsync<{ page_start: number }>(`SELECT page_start FROM surahs WHERE id = ?`, [surah]))
-      ?.page_start;
+  const surahInfo = async (surah: number) => {
+    const row = await db.getFirstAsync<{ page_start: number; name_ar: string; name_simple: string }>(
+      `SELECT page_start, name_ar, name_simple FROM surahs WHERE id = ?`,
+      [surah],
+    );
+    return { page: row!.page_start, nameAr: row!.name_ar, nameSimple: row!.name_simple };
+  };
   const juzPage = async (juz: number) =>
     (await db.getFirstAsync<{ page_start: number }>(`SELECT page_start FROM juzs WHERE juz = ?`, [juz]))?.page_start;
 
@@ -46,11 +52,14 @@ async function jumpsFor(db: QueryRunner, q: ParsedQuery): Promise<Jump[]> {
   switch (q.kind) {
     case 'ayah': {
       const a = await getAyahByRef(db, q.surah, q.ayah);
-      if (a) jumps.push({ kind: 'ayah', surah: a.surah, ayah: a.ayah, page: a.page, ayahId: a.id });
+      if (a) {
+        const { nameAr, nameSimple } = await surahInfo(a.surah);
+        jumps.push({ kind: 'ayah', surah: a.surah, ayah: a.ayah, page: a.page, ayahId: a.id, nameAr, nameSimple });
+      }
       break;
     }
     case 'surah':
-      if (q.surah >= 1 && q.surah <= SURAH_COUNT) jumps.push({ kind: 'surah', surah: q.surah, page: (await surahPage(q.surah))! });
+      if (q.surah >= 1 && q.surah <= SURAH_COUNT) jumps.push({ kind: 'surah', surah: q.surah, ...(await surahInfo(q.surah)) });
       break;
     case 'juz':
       if (q.juz >= 1 && q.juz <= JUZ_COUNT) jumps.push({ kind: 'juz', juz: q.juz, page: (await juzPage(q.juz))! });
@@ -59,7 +68,7 @@ async function jumpsFor(db: QueryRunner, q: ParsedQuery): Promise<Jump[]> {
       if (q.page >= 1 && q.page <= PAGE_COUNT) jumps.push({ kind: 'page', page: q.page });
       break;
     case 'number':
-      if (q.value >= 1 && q.value <= SURAH_COUNT) jumps.push({ kind: 'surah', surah: q.value, page: (await surahPage(q.value))! });
+      if (q.value >= 1 && q.value <= SURAH_COUNT) jumps.push({ kind: 'surah', surah: q.value, ...(await surahInfo(q.value)) });
       if (q.value >= 1 && q.value <= PAGE_COUNT) jumps.push({ kind: 'page', page: q.value });
       if (q.value >= 1 && q.value <= JUZ_COUNT) jumps.push({ kind: 'juz', juz: q.value, page: (await juzPage(q.value))! });
       break;
@@ -77,11 +86,16 @@ async function matchingSurahs(db: QueryRunner, input: string) {
   );
 }
 
+/** False once we learn this SQLite build lacks FTS5 (the web build). */
+let ftsAvailable = true;
+
 /**
  * Ayah ids for a text query, best first:
  *   1. exact phrase (when more than one word)
  *   2. all words as prefixes, any order (FTS5, bm25)
  *   3. all words anywhere inside words, e.g. "رحمه" in "برحمته" (LIKE)
+ * Without FTS5, stage 1 uses LIKE on the phrase and stage 2 is skipped; every
+ * match is still found, only the ranking is simpler.
  */
 async function rankedAyahIds(db: QueryRunner, tokens: string[], phrase: boolean, arabic: boolean) {
   const ordered: number[] = [];
@@ -94,33 +108,47 @@ async function rankedAyahIds(db: QueryRunner, tokens: string[], phrase: boolean,
       }
     }
   };
-  const fts = (match: string) =>
-    db.getAllAsync<{ id: number }>(
-      `SELECT rowid AS id FROM ayah_fts WHERE ayah_fts MATCH ? ORDER BY bm25(ayah_fts, 1.0, 1.0, 0.6)`,
-      [match],
-    );
 
-  if (phrase || tokens.length > 1) take(await fts(phraseMatch(tokens, arabic)));
-  if (phrase) return ordered;
-  take(await fts(allWordsMatch(tokens, arabic)));
+  const fts = async (match: string) => {
+    if (!ftsAvailable) return [];
+    try {
+      return await db.getAllAsync<{ id: number }>(
+        `SELECT rowid AS id FROM ayah_fts WHERE ayah_fts MATCH ? ORDER BY bm25(ayah_fts, 1.0, 1.0, 0.6)`,
+        [match],
+      );
+    } catch (err) {
+      if (!String(err).includes('no such module: fts5')) throw err;
+      ftsAvailable = false;
+      return [];
+    }
+  };
 
-  const params: BindValue[] = [];
-  const where = tokens
-    .map((t) => {
-      if (arabic) {
-        params.push(`%${t}%`, `%${t}%`);
-        return '(a.text_search LIKE ? OR a.text_search_uthmani LIKE ?)';
-      }
-      params.push(`%${t}%`);
-      return 't.text LIKE ?';
-    })
-    .join(' AND ');
-  take(
-    await db.getAllAsync<{ id: number }>(
+  /** Ayahs containing every part anywhere (also inside words). */
+  const likeAll = (parts: string[]) => {
+    const params: BindValue[] = [];
+    const where = parts
+      .map((t) => {
+        if (arabic) {
+          params.push(`%${t}%`, `%${t}%`);
+          return '(a.text_search LIKE ? OR a.text_search_uthmani LIKE ?)';
+        }
+        params.push(`%${t}%`);
+        return 't.text LIKE ?';
+      })
+      .join(' AND ');
+    return db.getAllAsync<{ id: number }>(
       `SELECT a.id FROM ayahs a JOIN translation_en t ON t.ayah_id = a.id WHERE ${where} ORDER BY a.id`,
       params,
-    ),
-  );
+    );
+  };
+
+  if (phrase || tokens.length > 1) {
+    take(await fts(phraseMatch(tokens, arabic)));
+    if (!ftsAvailable) take(await likeAll([tokens.join(' ')]));
+  }
+  if (phrase) return ordered;
+  take(await fts(allWordsMatch(tokens, arabic)));
+  take(await likeAll(tokens));
   return ordered;
 }
 

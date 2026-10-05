@@ -63,7 +63,9 @@ describeIfDb('searchAyahs (quran.db)', () => {
 
   it('turns references into navigation jumps', async () => {
     const { jumps } = await searchAyahs(db, '2:255');
-    expect(jumps).toEqual([{ kind: 'ayah', surah: 2, ayah: 255, page: 42, ayahId: 262 }]);
+    expect(jumps).toEqual([
+      { kind: 'ayah', surah: 2, ayah: 255, page: 42, ayahId: 262, nameAr: 'البقرة', nameSimple: 'Al-Baqarah' },
+    ]);
     expect((await searchAyahs(db, 'جزء 30')).jumps).toEqual([{ kind: 'juz', juz: 30, page: 582 }]);
   });
 });

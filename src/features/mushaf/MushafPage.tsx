@@ -104,6 +104,8 @@ export const MushafPage = memo(function MushafPage({
                         onLongPress={() => onAyahLongPress(w.ayah_id)}
                         suppressHighlighting
                         allowFontScaling={false}
+                        // The glyph is a private code point; screen readers get the real word.
+                        accessibilityLabel={w.text_hafs}
                         style={{
                           fontFamily: family,
                           fontSize: geo.fontSize,
