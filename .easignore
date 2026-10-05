@@ -47,5 +47,4 @@ example
 data/raw/
 
 
-# Raw downloads and secrets never go to EAS.
-.env.local
+# EAS uploads the generated data assets (ignored by git); see docs/data-pipeline.md.
