@@ -4,8 +4,8 @@ import { initReactI18next } from 'react-i18next';
 import { toArabicDigits } from '@/lib/arabic/normalize';
 import { useSettings, type Language } from '@/stores/settings';
 
-import { ar } from './ar';
-import { en } from './en';
+import ar from './locales/ar.json';
+import en from './locales/en.json';
 
 export const resources = { ar: { translation: ar }, en: { translation: en } } as const;
 
