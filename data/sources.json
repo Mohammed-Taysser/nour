@@ -5,8 +5,8 @@
       "name": "QCF V2 (1421H) 15-line Mushaf layout",
       "provider": "Quranic Universal Library (Tarteel), via GitHub mirror",
       "url": "https://github.com/blueheron786/quranic-universal-library-mushaf-layouts",
-      "usedFor": "Line types per page (ayah / surah name / basmala) and which lines are centered.",
-      "why": "Same layout QUL publishes (resource 10), available without login. Cross-checked against quran.com per-word line numbers.",
+      "usedFor": "Which words sit on each of the 15 lines of every page, line types (ayah / surah name / basmala) and centered lines.",
+      "why": "The same layout QUL publishes as resource 10, available without a login. quran.com line numbers are wrong on a few pages; this layout is verified at build time by measuring every line with its page font.",
       "license": "QUL data, free to use with attribution to QUL / Tarteel.",
       "fetchedAt": "2026-10-05",
       "sha256": "26f1afbe0417bb9a724780a5f6ffb2a19d58a442836fc74b29f88c364667d6cf"
@@ -16,8 +16,8 @@
       "name": "Verses and words by page (mushaf=1, QCF V2)",
       "provider": "Quran.com API v4 (Quran Foundation)",
       "url": "https://api.quran.com/api/v4/verses/by_page/{page}?mushaf=1",
-      "usedFor": "Per-word V2 glyph codes and line numbers, Uthmani / QPC Hafs / Imlaei text, juz, hizb, rub, sajdah.",
-      "why": "Upstream of QUL; the only public source that pairs V2 glyph codes with page and line numbers.",
+      "usedFor": "Per-word V2 glyph codes and page numbers, Uthmani / QPC Hafs / Imlaei text, juz, hizb, rub, sajdah.",
+      "why": "Upstream of QUL and public without a login; the only public source of per-word V2 glyph codes.",
       "license": "Quran text by KFGQPC; data served by Quran Foundation. Text must not be altered.",
       "fetchedAt": "2026-10-05",
       "sha256": "83307294bd9cc7ba0a40e6e1d15bcb87133123df2b35e0f7286b8e1d36bdcb53 (604 files)"

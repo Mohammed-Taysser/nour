@@ -1,56 +1,100 @@
-# Welcome to your Expo app 👋
+# Nour · نور
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+An offline Quran app for iOS and Android, built with Expo SDK 57 and React Native.
+It is RTL-first and shows each page as it appears in the printed Madani Mushaf (KFGQPC 1421H).
 
-## Get started
+- **Offline:** the whole Quran, page fonts, tafsir and translation ship inside the app. Nothing is fetched at runtime.
+- **The printed page:** all 604 pages are drawn with the official KFGQPC QCF V2 page fonts: 15 lines per page, same line breaks as print.
+- **Arabic search:** results match with or without diacritics and across alef/ya/ta-marbuta variants, in modern or Mushaf spelling. You can also search by surah name, `2:255`, `جزء 30` or `صفحة 50`.
+- **Copy and share:** one ayah or a range, as text or as an image, optionally with the translation or tafsir.
+- **Khatmah:** set a duration and get a daily portion that adapts when you miss a day. Includes streaks and pace, plus an optional daily local reminder.
+- **Also:** bookmarks, automatic last-read, Tafsir Al-Muyassar, Saheeh International, an ayah-by-ayah reader, paper/ivory/night themes, Arabic and English UI.
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Quick start
 
 ```bash
-npm run reset-project
+npm install
+npm run data:fetch      # download raw data into data/raw/ (one time, ~240MB)
+npm run data:build      # build assets/db/quran.db and copy the fonts
+npx expo run:android    # or: npx expo run:ios (dev build, needed for native modules)
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+The generated assets (`assets/db/quran.db`, `assets/fonts/qcf-v2/`, `assets/fonts/UthmanicHafs.ttf`, `src/**/*.generated.ts`) are **not in git**; they are about 220MB. Rebuild them with the two `data:*` commands. EAS builds upload them, because `.easignore` does not exclude them.
 
-### Other setup steps
+The web build (`npm run web`) is a preview only; see [docs/architecture.md](docs/architecture.md#web-preview).
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### EAS
 
-## Learn more
+The project is linked to EAS project `bc6b2f05-8a1f-40d5-a588-9c3caf5a58f5` (`app.json → extra.eas.projectId`). To confirm the link and build:
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npm install --global eas-cli
+eas login
+eas init --id bc6b2f05-8a1f-40d5-a588-9c3caf5a58f5
+eas build --profile development --platform android
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Scripts
 
-## Join the community
+| Command | What it does |
+| --- | --- |
+| `npm run data:fetch` | Downloads every source below into `data/raw/` (cached; `-- --force` re-downloads) and writes `data/sources.json` with sha256 hashes |
+| `npm run data:build` | Validates the raw data, builds `assets/db/quran.db`, copies fonts, and generates `fonts.generated.ts` and `version.generated.ts` |
+| `npm run docs:sources` | Regenerates the data sources table below from `data/sources.json` |
+| `npm test` | Unit tests, plus search integration tests against the built DB |
+| `npm run typecheck` | Uniwind types, then `tsc --noEmit` |
+| `npm run lint` | `expo lint` |
+| `npm run i18n:check` | Verifies that `en.json` has exactly the keys of `ar.json` |
 
-Join our community of developers creating universal apps.
+## Data sources
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Every resource is downloaded once, at development time, by [scripts/data/fetch.ts](scripts/data/fetch.ts). The list itself lives in [scripts/data/sources.ts](scripts/data/sources.ts). Nothing is downloaded by the app.
+
+<!-- sources:start -->
+<!-- Generated by npm run docs:sources from data/sources.json; do not edit by hand. -->
+
+| Resource | Provider | Used for | License / terms | Source | Fetched |
+| --- | --- | --- | --- | --- | --- |
+| QCF V2 (1421H) 15-line Mushaf layout | Quranic Universal Library (Tarteel), via GitHub mirror | Which words sit on each of the 15 lines of every page, line types (ayah / surah name / basmala) and centered lines. | QUL data, free to use with attribution to QUL / Tarteel. | [link](https://github.com/blueheron786/quranic-universal-library-mushaf-layouts) | 2026-10-05 |
+| Verses and words by page (mushaf=1, QCF V2) | Quran.com API v4 (Quran Foundation) | Per-word V2 glyph codes and page numbers, Uthmani / QPC Hafs / Imlaei text, juz, hizb, rub, sajdah. | Quran text by KFGQPC; data served by Quran Foundation. Text must not be altered. | [link](https://api.quran.com/api/v4/verses/by_page/page?mushaf=1) | 2026-10-05 |
+| Surah metadata (Arabic + English) | Quran.com API v4 | Surah names, transliteration, revelation place/order, ayah counts, page ranges. | Quran Foundation, attribution. | [link](https://api.quran.com/api/v4/chapters?language=ar|en) | 2026-10-05 |
+| Tafsir Al-Muyassar (التفسير الميسر) | Quran.com API v4 (tafsir 16), King Fahd Complex | Offline Arabic tafsir per ayah. | KFGQPC; free distribution unaltered, with attribution. | [link](https://api.quran.com/api/v4/tafsirs/16/by_chapter/surah) | 2026-10-05 |
+| Saheeh International (English) | Quran.com API v4 (translation 20) | Offline English translation per ayah. | © Saheeh International (Al-Muntada Al-Islami). Freely distributed by quran.com and Tanzil; confirm terms before any commercial release. | [link](https://api.quran.com/api/v4/quran/translations/20) | 2026-10-05 |
+| Tanzil Quran text (simple-clean) | Tanzil Project | Build-time integrity check only (not shipped). | CC BY 3.0 — verbatim copying permitted, changes not allowed, attribution required. | [link](https://tanzil.net/pub/download/index.php?quranType=simple-clean&outType=txt-2&agree=true) | 2026-10-05 |
+| KFGQPC QCF V2 page fonts (QCF2001–QCF2604) | King Fahd Glorious Quran Printing Complex, via GitHub nuqayah/qpc-fonts | Rendering each Mushaf page exactly like the 1421H print (one font per page). | KFGQPC: free to use and redistribute; must not be modified, subset or sold. | [link](https://github.com/nuqayah/qpc-fonts/tree/master/mushaf-v2) | 2026-10-05 |
+| KFGQPC Uthmanic Script HAFS v18 | King Fahd Glorious Quran Printing Complex, via Quran.com font CDN | Ayah-by-ayah reader, basmala and surah headers, share images. | KFGQPC: free to use and redistribute; must not be modified or sold. | [link](https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.ttf) | 2026-10-05 |
+
+<!-- sources:end -->
+
+### How the sources fit together, and why these
+
+- **Quranic Universal Library (QUL, by Tarteel)** is the upstream that quran.com itself uses. QUL downloads require an account, so the pipeline takes:
+  - QUL's QCF V2 15-line layout from a public GitHub mirror;
+  - the word data from the public quran.com API, which serves the same QUL data.
+- **No authentic Quran dataset is MIT-licensed, and none should be.**
+  - KFGQPC text and fonts may be used and redistributed for free, but must not be modified, subset or sold.
+  - Tanzil text may only be copied verbatim, with attribution.
+  - The app bundles every file unmodified and credits each source (Settings → About).
+- **Integrity is checked at build time** ([docs/data-pipeline.md](docs/data-pipeline.md#integrity-checks)):
+  - ayah, surah, page and line counts;
+  - a word-for-word comparison against Tanzil;
+  - every one of the 9,046 lines measured with its page font. This caught quran.com line-placement errors on pages 177, 254, 400, 443 and 589, and one overflowing line on page 27.
+
+## Documentation
+
+| Doc | Contents |
+| --- | --- |
+| [docs/data-sources.md](docs/data-sources.md) | Each source in detail: what, how it is fetched, why it was chosen, license |
+| [docs/data-pipeline.md](docs/data-pipeline.md) | Fetch → build steps, database schema, integrity checks, data fixes, how to update or swap the Mushaf edition |
+| [docs/search.md](docs/search.md) | Arabic normalization rules, ranking, highlighting, query syntax |
+| [docs/mushaf-rendering.md](docs/mushaf-rendering.md) | How QCF V2 page fonts draw the printed page, sizing, RTL paging |
+| [docs/architecture.md](docs/architecture.md) | Code map, data flow, state, platform notes |
+| [docs/design.md](docs/design.md) | Design principles, color tokens, typography, components |
+
+## Credits
+
+- **Mushaf text, page fonts, Uthmanic Hafs font and Tafsir Al-Muyassar:** King Fahd Glorious Quran Printing Complex (KFGQPC).
+- **Mushaf layout:** Quranic Universal Library (QUL) by Tarteel.
+- **Quran data API:** Quran.com / Quran Foundation.
+- **Translation:** Saheeh International.
+- **Text verification:** Tanzil Project.
