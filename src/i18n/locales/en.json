@@ -151,7 +151,8 @@
     "history": "Previous Khatmahs",
     "reminderTitle": "Today's portion",
     "reminderBody": "It is time for your daily Quran reading.",
-    "notificationsDenied": "Notifications are turned off for Nour in system settings."
+    "notificationsDenied": "Notifications are turned off for Nour in system settings.",
+    "pace": "Pace"
   },
   "settings": {
     "title": "Settings",

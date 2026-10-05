@@ -16,6 +16,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { QuranDbProvider } from '@/db/QuranDb';
+import { startKhatmahTracking } from '@/features/khatmah/khatmah';
 import { applyDirection } from '@/i18n/direction';
 import { useSettings } from '@/stores/settings';
 import { ThemeController } from '@/theme/ThemeController';
@@ -25,12 +26,20 @@ import { ToastHost } from '@/ui/Toast';
 
 SplashScreen.preventAutoHideAsync();
 
+// Web preview: expo-sqlite needs a cross-origin isolated page. The dev server
+// adds the headers on every route except the bare "/", so hop to "/(tabs)".
+if (Platform.OS === 'web' && typeof window !== 'undefined' && !window.crossOriginIsolated && window.location.pathname === '/') {
+  window.location.replace('/(tabs)');
+}
+
 // Make the native layout direction match the saved language before anything
 // renders. On a mismatch (first launch on a non-Arabic device) reload once,
 // while the splash screen is still showing.
 if (applyDirection(useSettings.getState().language)) {
   reloadAppAsync('Apply text direction').catch(() => {});
 }
+
+startKhatmahTracking();
 
 /** Settings load asynchronously on web only; native storage is synchronous. */
 function useSettingsHydrated() {
