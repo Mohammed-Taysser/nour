@@ -17,6 +17,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+import * as opentype from 'opentype.js';
+
 import { normalizeArabic, tokenizeArabic } from '../../src/lib/arabic/normalize';
 import { PAGE_COUNT } from './sources';
 
@@ -168,22 +170,7 @@ async function main() {
     assert(n === c.verses_count, `surah ${c.id}: ${n} ayahs, expected ${c.verses_count}`);
   }
 
-  // Words get sequential ids in reading order; QUL's layout uses the same scheme.
-  // Data fix: quran.com occasionally puts an ayah-end marker on an earlier
-  // line than the word before it (e.g. 84:21 on page 589). A marker always
-  // follows its last word, so pull it down to that line.
-  let repairedMarkers = 0;
-  for (const v of verses) {
-    for (let i = 1; i < v.words.length; i++) {
-      const w = v.words[i];
-      const prev = v.words[i - 1];
-      if (w.char_type_name === 'end' && w.page_number === prev.page_number && w.line_number < prev.line_number) {
-        w.line_number = prev.line_number;
-        repairedMarkers++;
-      }
-    }
-  }
-
+  // Words get sequential ids in reading order.
   type Word = ApiWord & { id: number; ayahId: number };
   const words: Word[] = [];
   for (const v of verses) {
@@ -201,37 +188,81 @@ async function main() {
     assert(p <= 2 ? n === 8 : n === LINES_PER_PAGE, `page ${p} has ${n} lines`);
   }
 
-  // quran.com places every word on a V2 page + line. QUL numbers its words
-  // slightly differently (its ids drift by one in places), so we take word
-  // placement from quran.com and require that it agrees with QUL's line types:
-  // every word sits on an "ayah" line and every "ayah" line has words.
+  // ── Line placement ───────────────────────────────────────────────────────
+  // Lines come from the QUL layout: each "ayah" line holds a known number of
+  // QUL words. quran.com stores "بَعْدَ مَا" as one word where QUL has two
+  // (the source of QUL's word-id drift), so that word counts twice.
+  // quran.com's own line_number is wrong on a few pages (400, 443, 589); the
+  // per-line glyph widths measured below confirm QUL's placement.
+  const qulUnits = (w: ApiWord) => (normalizeArabic(w.text_uthmani) === 'بعد ما' ? 2 : 1);
   const lineKey = (page: number, line: number) => page * 100 + line;
   const wordsByLine = new Map<number, Word[]>();
-  for (const w of words) {
-    const k = lineKey(w.page_number, w.line_number);
-    if (!wordsByLine.has(k)) wordsByLine.set(k, []);
-    wordsByLine.get(k)!.push(w);
-  }
-  const layoutByKey = new Map(layout.map((l) => [lineKey(l.page_number, l.line_number), l]));
-  // Pages where quran.com and QUL place one word on a different line. We keep
-  // quran.com's placement (what quran.com renders); see docs/data-pipeline.md.
-  const KNOWN_LINE_DIFFS = new Set([27, 177, 254, 400, 443]);
-  const diffPages = new Set<number>();
-  for (const l of layout) {
-    const onLine = wordsByLine.get(lineKey(l.page_number, l.line_number)) ?? [];
-    if (l.line_type === 'ayah') {
-      assert(onLine.length > 0, `layout line ${l.page_number}:${l.line_number} has no words`);
-      if (onLine.length !== Number(l.last_word_id) - Number(l.first_word_id) + 1) diffPages.add(l.page_number);
-    } else {
-      assert(onLine.length === 0, `${l.line_type} line ${l.page_number}:${l.line_number} has words`);
+  const qcDiffPages = new Set<number>();
+  {
+    const byPage = new Map<number, Word[]>();
+    for (const w of words) {
+      if (!byPage.has(w.page_number)) byPage.set(w.page_number, []);
+      byPage.get(w.page_number)!.push(w);
+    }
+    for (const p of pages) {
+      const pageWords = byPage.get(p) ?? [];
+      const ayahLines = layout.filter((l) => l.page_number === p && l.line_type === 'ayah');
+      let i = 0;
+      for (const l of ayahLines) {
+        const target = Number(l.last_word_id) - Number(l.first_word_id) + 1;
+        const onLine: Word[] = [];
+        let units = 0;
+        while (units < target && i < pageWords.length) {
+          units += qulUnits(pageWords[i]);
+          onLine.push(pageWords[i++]);
+        }
+        assert(units === target, `page ${p} line ${l.line_number}: ${units} QUL words, expected ${target}`);
+        for (const w of onLine) {
+          if (w.line_number !== l.line_number) qcDiffPages.add(p);
+          w.line_number = l.line_number;
+        }
+        wordsByLine.set(lineKey(p, l.line_number), onLine);
+      }
+      assert(i === pageWords.length, `page ${p}: ${pageWords.length - i} words left after the last line`);
     }
   }
-  for (const [k, ws] of wordsByLine) {
-    assert(layoutByKey.get(k)?.line_type === 'ayah', `words on ${Math.floor(k / 100)}:${k % 100}, not an ayah line`);
-    for (let i = 1; i < ws.length; i++) assert(ws[i].id === ws[i - 1].id + 1, `non-contiguous words on line ${k}`);
-  }
-  for (const p of diffPages) {
-    assert(KNOWN_LINE_DIFFS.has(p), `page ${p}: line word counts differ from the QUL layout`);
+
+  // ── Width check and repair ───────────────────────────────────────────────
+  // Every full line of the 1421H print measures 15.3–16.0 em in its page font.
+  // If a line overflows, its last word belongs on the next line: move it.
+  const MAX_LINE_EM = 16.2;
+  const lineEm = new Map<number, number>();
+  const repairedLines: string[] = [];
+  for (const p of pages) {
+    const buf = await readFile(path.join(RAW, `fonts/qcf-v2/QCF2${pad3(p)}.ttf`));
+    const font = opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+    const wordEm = (w: Word) => {
+      let units = 0;
+      for (const ch of w.code_v2) {
+        if (ch === ' ') continue;
+        const g = font.charToGlyph(ch);
+        assert(g.index !== 0, `page ${p}: glyph U+${ch.codePointAt(0)!.toString(16)} missing from the page font`);
+        units += g.advanceWidth ?? 0;
+      }
+      return units / font.unitsPerEm;
+    };
+    const lines = layout.filter((l) => l.page_number === p && l.line_type === 'ayah').map((l) => l.line_number);
+    const width = (line: number) => (wordsByLine.get(lineKey(p, line)) ?? []).reduce((a, w) => a + wordEm(w), 0);
+    for (let i = 0; i < lines.length - 1; i++) {
+      const here = wordsByLine.get(lineKey(p, lines[i]))!;
+      const next = wordsByLine.get(lineKey(p, lines[i + 1]))!;
+      while (width(lines[i]) > MAX_LINE_EM && here.length > 1) {
+        const moved = here.pop()!;
+        moved.line_number = lines[i + 1];
+        next.unshift(moved);
+        repairedLines.push(`${p}:${lines[i]}`);
+      }
+    }
+    for (const line of lines) {
+      const em = width(line);
+      lineEm.set(lineKey(p, line), em);
+      assert(em < MAX_LINE_EM, `page ${p} line ${line} is ${em.toFixed(2)} em wide`);
+    }
   }
 
   // Tanzil cross-check: same ayahs with the same wording once normalized.
@@ -265,7 +296,8 @@ async function main() {
   });
   failIfErrors('integrity');
   console.log(`  ✓ ${verses.length} ayahs, ${words.length} words, ${layout.length} lines, ${pages.size} pages`);
-  console.log(`  ✓ Layout agrees with QUL (${repairedMarkers} ayah markers repaired, known diffs on pages ${[...diffPages].join(', ')})`);
+  console.log(`  ✓ Lines placed from the QUL layout (quran.com line numbers differ on pages ${[...qcDiffPages].join(', ')})`);
+  console.log(`  ✓ Every line fits ${MAX_LINE_EM} em (overflow repaired on ${repairedLines.join(', ') || 'no lines'})`);
   console.log(`  ✓ Tanzil cross-check (${tanzilDiffs} ayahs with a one-word spelling variant)`);
 
   // ── Write the database ───────────────────────────────────────────────────
@@ -345,7 +377,10 @@ async function main() {
       first_ayah INTEGER NOT NULL,
       last_ayah INTEGER NOT NULL,
       juz INTEGER NOT NULL,
-      hizb INTEGER NOT NULL
+      hizb INTEGER NOT NULL,
+      -- Widest ayah line in em of the page font (sum of glyph advances).
+      -- The renderer sizes the font so this line fits the screen width.
+      max_line_em REAL NOT NULL DEFAULT 0
     );
 
     CREATE TABLE juzs (
@@ -475,7 +510,7 @@ async function main() {
 
   db.exec(`
     INSERT INTO pages
-      SELECT p.page, p.first_ayah, p.last_ayah, a.juz, a.hizb
+      SELECT p.page, p.first_ayah, p.last_ayah, a.juz, a.hizb, 0
       FROM (SELECT page, MIN(ayah_id) AS first_ayah, MAX(ayah_id) AS last_ayah FROM words GROUP BY page) p
       JOIN ayahs a ON a.id = p.first_ayah;
     INSERT INTO juzs
@@ -486,6 +521,12 @@ async function main() {
       SELECT a.id, a.text_search, a.text_search_uthmani, t.text
       FROM ayahs a JOIN translation_en t ON t.ayah_id = a.id;
   `);
+
+  const setLineEm = db.prepare(`UPDATE pages SET max_line_em = ? WHERE page = ?`);
+  for (const p of pages) {
+    const widths = [...lineEm.entries()].filter(([k]) => Math.floor(k / 100) === p).map(([, em]) => em);
+    setLineEm.run(Math.max(...widths), p);
+  }
 
   const insertMeta = db.prepare(`INSERT INTO meta VALUES (?,?)`);
   insertMeta.run('schema_version', '1');
