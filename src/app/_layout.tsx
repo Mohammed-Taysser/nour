@@ -10,8 +10,8 @@ import { reloadAppAsync } from 'expo';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { Suspense, useEffect } from 'react';
-import { View } from 'react-native';
+import { Suspense, useEffect, useSyncExternalStore } from 'react';
+import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -32,8 +32,21 @@ if (applyDirection(useSettings.getState().language)) {
   reloadAppAsync('Apply text direction').catch(() => {});
 }
 
+/** Settings load asynchronously on web only; native storage is synchronous. */
+function useSettingsHydrated() {
+  return useSyncExternalStore(
+    (cb) => useSettings.persist.onFinishHydration(cb),
+    () => useSettings.persist.hasHydrated(),
+  );
+}
+
 export default function RootLayout() {
   const colors = useColors();
+  const hydrated = useSettingsHydrated();
+  const language = useSettings((s) => s.language);
+  useEffect(() => {
+    if (Platform.OS === 'web') applyDirection(language);
+  }, [language]);
   const [fontsLoaded] = useFonts({
     [FONTS.ui]: IBMPlexSansArabic_400Regular,
     [FONTS.uiMedium]: IBMPlexSansArabic_500Medium,
@@ -41,7 +54,7 @@ export default function RootLayout() {
     [FONTS.quran]: require('../../assets/fonts/UthmanicHafs.ttf'),
   });
 
-  if (!fontsLoaded) return null;
+  if (!fontsLoaded || !hydrated) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>

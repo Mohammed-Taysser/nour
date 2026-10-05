@@ -65,4 +65,7 @@ export type PageInfo = {
   last_ayah: number;
   juz: number;
   hizb: number;
+  max_line_em: number;
+  /** Surah of the first ayah on the page (the running header). */
+  surah: number;
 };

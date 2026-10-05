@@ -1,6 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
+import { Platform } from 'react-native';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 
 import type { ThemeName } from '@/theme/tokens';
 
@@ -22,16 +23,22 @@ type SettingsState = {
 };
 
 /**
- * Synchronous storage so settings (language, theme) are available on the very
- * first render — no flash of the wrong theme or direction.
+ * Native: synchronous storage so settings (language, theme) are available on
+ * the very first render — no flash of the wrong theme or direction.
+ * Web: SQLite runs in a worker that is not ready at startup, so use the async
+ * API (the root layout waits for hydration).
  */
-const syncStorage = createJSONStorage(() => ({
-  getItem: (key: string) => Storage.getItemSync(key),
-  setItem: (key: string, value: string) => Storage.setItemSync(key, value),
-  removeItem: (key: string) => {
-    Storage.removeItemSync(key);
-  },
-}));
+const storage = createJSONStorage<Omit<SettingsState, 'set'>, unknown>((): StateStorage<unknown> =>
+  Platform.OS === 'web'
+    ? Storage
+    : {
+        getItem: (key: string) => Storage.getItemSync(key),
+        setItem: (key: string, value: string) => Storage.setItemSync(key, value),
+        removeItem: (key: string) => {
+          Storage.removeItemSync(key);
+        },
+      },
+);
 
 export const useSettings = create<SettingsState>()(
   persist(
@@ -47,7 +54,7 @@ export const useSettings = create<SettingsState>()(
     {
       name: 'settings',
       version: 1,
-      storage: syncStorage,
+      storage,
       partialize: ({ set: _set, ...rest }) => rest,
     },
   ),

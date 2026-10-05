@@ -53,3 +53,6 @@ assets/fonts/qcf-v2/
 assets/fonts/UthmanicHafs.ttf
 src/features/mushaf/fonts.generated.ts
 src/db/version.generated.ts
+
+# Browser automation artifacts
+.playwright-mcp/

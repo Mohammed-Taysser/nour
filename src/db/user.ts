@@ -6,10 +6,23 @@
  * Queries are synchronous: the tables are tiny and this keeps screens simple.
  * Every write calls `notify()`, and `useUserData` re-runs its query.
  */
-import { openDatabaseSync } from 'expo-sqlite';
+import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 
-export const userDb = openDatabaseSync('user.db');
+let db: SQLiteDatabase | null = null;
+
+/** Opened on first use (on web the SQLite worker must be running first). */
+export function getUserDb(): SQLiteDatabase {
+  if (!db) {
+    // Web is a preview target only: expo-sqlite's OPFS pool (6 files for all
+    // databases and journals) is already used by quran.db and the settings
+    // store, so user data lives in memory there and resets on reload.
+    db = openDatabaseSync(Platform.OS === 'web' ? ':memory:' : 'user.db');
+    migrate(db);
+  }
+  return db;
+}
 
 const MIGRATIONS: string[] = [
   // 1 — initial schema
@@ -53,17 +66,19 @@ const MIGRATIONS: string[] = [
   `,
 ];
 
-function migrate() {
-  userDb.execSync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-  const { user_version: version } = userDb.getFirstSync<{ user_version: number }>('PRAGMA user_version')!;
+function migrate(d: SQLiteDatabase) {
+  // The web build (OPFS file pool) cannot create journal files; keep the
+  // journal in memory there. Native uses WAL.
+  d.execSync(Platform.OS === 'web' ? 'PRAGMA journal_mode = MEMORY;' : 'PRAGMA journal_mode = WAL;');
+  d.execSync('PRAGMA foreign_keys = ON;');
+  const { user_version: version } = d.getFirstSync<{ user_version: number }>('PRAGMA user_version')!;
   for (let v = version; v < MIGRATIONS.length; v++) {
-    userDb.withTransactionSync(() => {
-      userDb.execSync(MIGRATIONS[v]);
-      userDb.execSync(`PRAGMA user_version = ${v + 1}`);
+    d.withTransactionSync(() => {
+      d.execSync(MIGRATIONS[v]);
+      d.execSync(`PRAGMA user_version = ${v + 1}`);
     });
   }
 }
-migrate();
 
 // ── Change notification ─────────────────────────────────────────────────────
 let version = 0;

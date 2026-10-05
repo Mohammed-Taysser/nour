@@ -57,7 +57,7 @@ export async function getMushafPage(db: QueryRunner, page: number): Promise<Mush
   const [lines, words, info] = await Promise.all([
     db.getAllAsync<PageLine>(`SELECT * FROM page_lines WHERE page = ? ORDER BY line`, [page]),
     db.getAllAsync<Word>(`SELECT ${WORD_COLUMNS} FROM words WHERE page = ? ORDER BY id`, [page]),
-    db.getFirstAsync<PageInfo>(`SELECT * FROM pages WHERE page = ?`, [page]),
+    getPageInfo(db, page),
   ]);
   const byLine = new Map<number, Word[]>();
   for (const w of words) {
@@ -73,7 +73,10 @@ export async function getMushafPage(db: QueryRunner, page: number): Promise<Mush
 }
 
 export function getPageInfo(db: QueryRunner, page: number) {
-  return db.getFirstAsync<PageInfo>(`SELECT * FROM pages WHERE page = ?`, [page]);
+  return db.getFirstAsync<PageInfo>(
+    `SELECT p.*, a.surah FROM pages p JOIN ayahs a ON a.id = p.first_ayah WHERE p.page = ?`,
+    [page],
+  );
 }
 
 /** Surahs that have at least one ayah on the page, in order. */
