@@ -36,6 +36,7 @@ type ApiWord = {
   line_number: number;
   page_number: number;
   text_uthmani: string;
+  text_qpc_hafs: string;
 };
 type ApiVerse = {
   id: number;
@@ -319,8 +320,11 @@ async function main() {
       line INTEGER NOT NULL,
       is_end INTEGER NOT NULL,
       glyph TEXT NOT NULL,
-      text_uthmani TEXT NOT NULL
+      text_uthmani TEXT NOT NULL,
+      text_hafs TEXT NOT NULL,
+      text_search TEXT NOT NULL
     );
+    CREATE INDEX words_ayah ON words(ayah_id);
     CREATE INDEX words_page ON words(page, line);
 
     CREATE TABLE page_lines (
@@ -438,7 +442,7 @@ async function main() {
     insertTranslation.run(v.id, translationByKey.get(v.verse_key)!);
   }
 
-  const insertWord = db.prepare(`INSERT INTO words VALUES (?,?,?,?,?,?,?,?)`);
+  const insertWord = db.prepare(`INSERT INTO words VALUES (?,?,?,?,?,?,?,?,?,?)`);
   for (const w of words) {
     insertWord.run(
       w.id,
@@ -449,6 +453,8 @@ async function main() {
       w.char_type_name === 'end' ? 1 : 0,
       w.code_v2,
       w.text_uthmani.trim(),
+      w.text_qpc_hafs.trim(),
+      w.char_type_name === 'end' ? '' : normalizeArabic(w.text_uthmani),
     );
   }
 
