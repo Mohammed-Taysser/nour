@@ -1,0 +1,92 @@
+{
+  "sources": [
+    {
+      "key": "layout",
+      "name": "QCF V2 (1421H) 15-line Mushaf layout",
+      "provider": "Quranic Universal Library (Tarteel), via GitHub mirror",
+      "url": "https://github.com/blueheron786/quranic-universal-library-mushaf-layouts",
+      "usedFor": "Line types per page (ayah / surah name / basmala) and which lines are centered.",
+      "why": "Same layout QUL publishes (resource 10), available without login. Cross-checked against quran.com per-word line numbers.",
+      "license": "QUL data, free to use with attribution to QUL / Tarteel.",
+      "fetchedAt": "2026-10-05",
+      "sha256": "26f1afbe0417bb9a724780a5f6ffb2a19d58a442836fc74b29f88c364667d6cf"
+    },
+    {
+      "key": "words",
+      "name": "Verses and words by page (mushaf=1, QCF V2)",
+      "provider": "Quran.com API v4 (Quran Foundation)",
+      "url": "https://api.quran.com/api/v4/verses/by_page/{page}?mushaf=1",
+      "usedFor": "Per-word V2 glyph codes and line numbers, Uthmani / QPC Hafs / Imlaei text, juz, hizb, rub, sajdah.",
+      "why": "Upstream of QUL; the only public source that pairs V2 glyph codes with page and line numbers.",
+      "license": "Quran text by KFGQPC; data served by Quran Foundation. Text must not be altered.",
+      "fetchedAt": "2026-10-05",
+      "sha256": "83307294bd9cc7ba0a40e6e1d15bcb87133123df2b35e0f7286b8e1d36bdcb53 (604 files)"
+    },
+    {
+      "key": "chapters",
+      "name": "Surah metadata (Arabic + English)",
+      "provider": "Quran.com API v4",
+      "url": "https://api.quran.com/api/v4/chapters?language={ar|en}",
+      "usedFor": "Surah names, transliteration, revelation place/order, ayah counts, page ranges.",
+      "why": "Same ids and page numbering as the word data.",
+      "license": "Quran Foundation, attribution.",
+      "fetchedAt": "2026-10-05",
+      "sha256": "4482fde3c716d4f288ffa0088e9b723bcb178e0f1f6058fd3b9ee876e377c276"
+    },
+    {
+      "key": "tafsir",
+      "name": "Tafsir Al-Muyassar (التفسير الميسر)",
+      "provider": "Quran.com API v4 (tafsir 16), King Fahd Complex",
+      "url": "https://api.quran.com/api/v4/tafsirs/16/by_chapter/{surah}",
+      "usedFor": "Offline Arabic tafsir per ayah.",
+      "why": "Short, authoritative, widely used simplified tafsir by KFGQPC.",
+      "license": "KFGQPC; free distribution unaltered, with attribution.",
+      "fetchedAt": "2026-10-05",
+      "sha256": "03e95096d0997f21dbd9a22b57b6b59e192a217fe2fd5b6c9ed67aa4ec3801ec (114 files)"
+    },
+    {
+      "key": "translation",
+      "name": "Saheeh International (English)",
+      "provider": "Quran.com API v4 (translation 20)",
+      "url": "https://api.quran.com/api/v4/quran/translations/20",
+      "usedFor": "Offline English translation per ayah.",
+      "why": "The most widely used modern English translation; the default on quran.com.",
+      "license": "© Saheeh International (Al-Muntada Al-Islami). Freely distributed by quran.com and Tanzil; confirm terms before any commercial release.",
+      "fetchedAt": "2026-10-05",
+      "sha256": "ef523825d721ad2c324fbb3b078815bcc5cc2e1e383eb0898455d7b5dfcd48e4"
+    },
+    {
+      "key": "tanzil",
+      "name": "Tanzil Quran text (simple-clean)",
+      "provider": "Tanzil Project",
+      "url": "https://tanzil.net/pub/download/index.php?quranType=simple-clean&outType=txt-2&agree=true",
+      "usedFor": "Build-time integrity check only (not shipped).",
+      "why": "Independent, heavily verified text used to cross-check ayah counts and wording.",
+      "license": "CC BY 3.0 — verbatim copying permitted, changes not allowed, attribution required.",
+      "fetchedAt": "2026-10-05",
+      "sha256": "228df2a717671aeb9d2ff573002bd28d6b3f973f4bc7153554e3a81663d67610"
+    },
+    {
+      "key": "fonts-qcf-v2",
+      "name": "KFGQPC QCF V2 page fonts (QCF2001–QCF2604)",
+      "provider": "King Fahd Glorious Quran Printing Complex, via GitHub nuqayah/qpc-fonts",
+      "url": "https://github.com/nuqayah/qpc-fonts/tree/master/mushaf-v2",
+      "usedFor": "Rendering each Mushaf page exactly like the 1421H print (one font per page).",
+      "why": "Official KFGQPC fonts; byte-identical to the copies quran.com serves.",
+      "license": "KFGQPC: free to use and redistribute; must not be modified, subset or sold.",
+      "fetchedAt": "2026-10-05",
+      "sha256": "411c9ff07d4906661f82319d3830b89458af1274d0ef043694ee5d9c7a09059d (604 files)"
+    },
+    {
+      "key": "font-hafs",
+      "name": "KFGQPC Uthmanic Script HAFS v18",
+      "provider": "King Fahd Glorious Quran Printing Complex, via Quran.com font CDN",
+      "url": "https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.ttf",
+      "usedFor": "Ayah-by-ayah reader, basmala and surah headers, share images.",
+      "why": "Matches the QPC Hafs text encoding; same font family as the printed Mushaf.",
+      "license": "KFGQPC: free to use and redistribute; must not be modified or sold.",
+      "fetchedAt": "2026-10-05",
+      "sha256": "a0636e68e375af9552470d67773936f54d536e6586ce2608311b2fe7f9cbec3a"
+    }
+  ]
+}
