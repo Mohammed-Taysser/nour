@@ -1,4 +1,4 @@
-import i18n from 'i18next';
+import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import { toArabicDigits } from '@/lib/arabic/normalize';
@@ -8,6 +8,8 @@ import { ar } from './ar';
 import { en } from './en';
 
 export const resources = { ar: { translation: ar }, en: { translation: en } } as const;
+
+const i18n = createInstance();
 
 i18n.use(initReactI18next).init({
   resources,

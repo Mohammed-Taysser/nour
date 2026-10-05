@@ -7,7 +7,7 @@
  * Every write calls `notify()`, and `useUserData` re-runs its query.
  */
 import { openDatabaseSync } from 'expo-sqlite';
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 export const userDb = openDatabaseSync('user.db');
 
@@ -79,18 +79,18 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** Runs `query` against the user DB and re-runs it after every write. */
-export function useUserData<T>(query: () => T, deps: unknown[]): T {
-  const cache = useRef<{ version: number; deps: unknown[]; value: T } | null>(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const run = useCallback(query, deps);
+const snapshots = new Map<string, { version: number; value: unknown }>();
+
+/**
+ * Runs `query` against the user DB and re-runs it after every write.
+ * `key` must identify the query and its inputs (e.g. `bookmark:page:12`).
+ */
+export function useUserData<T>(key: string, query: () => T): T {
   const getSnapshot = () => {
-    const c = cache.current;
-    if (c && c.version === version && c.deps.length === deps.length && c.deps.every((d, i) => Object.is(d, deps[i]))) {
-      return c.value;
-    }
-    const value = run();
-    cache.current = { version, deps, value };
+    const cached = snapshots.get(key);
+    if (cached && cached.version === version) return cached.value as T;
+    const value = query();
+    snapshots.set(key, { version, value });
     return value;
   };
   return useSyncExternalStore(subscribe, getSnapshot);
