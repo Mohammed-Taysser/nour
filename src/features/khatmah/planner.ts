@@ -48,6 +48,23 @@ export function pace(p: PlanShape, today: DateKey): number {
   return pagesRead(p) - expected;
 }
 
+/**
+ * The plan's new `current_page` after the reader settles on `page`, coming
+ * from `previous`; null when the visit does not count as reading.
+ *
+ * Turning from the next unread page to the one after marks it read. The last
+ * page has no page after it, so arriving there in order, or settling on it
+ * when it is the next unread page, finishes the plan. Jumping around does
+ * not count.
+ */
+export function progressAfterVisit(p: PlanShape, page: number, previous: number | null): number | null {
+  if (isFinished(p)) return null;
+  const last = p.end_page;
+  if (page === last && p.current_page === last) return last + 1;
+  if (previous === p.current_page && page === previous + 1) return page === last ? last + 1 : page;
+  return null;
+}
+
 /** Days left including today (0 after the end date). */
 export const daysLeft = (p: PlanShape, today: DateKey) => Math.max(0, daysBetween(today, p.end_date) + 1);
 

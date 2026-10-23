@@ -14,11 +14,14 @@ import { copyText, loadShareAyahs, shareOptions, shareText } from '@/features/sh
 import { formatAyahs, reference, type ShareAyah } from '@/features/share/formatAyahs';
 import { formatNumber } from '@/i18n';
 import { toArabicDigits } from '@/lib/arabic/normalize';
+import { toPositiveInt } from '@/lib/params';
 import { FONTS } from '@/theme/tokens';
 import { useColors } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
+import { NotFoundScreen } from '@/ui/MessageScreen';
 import { Segmented } from '@/ui/Segmented';
 import { Text } from '@/ui/Text';
+import { toastError } from '@/ui/Toast';
 import { Toggle } from '@/ui/Toggle';
 
 type Mode = 'text' | 'image';
@@ -26,14 +29,14 @@ const MAX_IMAGE_AYAHS = 15;
 
 export default function ShareSheet() {
   const params = useLocalSearchParams<{ id: string; mode?: Mode }>();
-  const ayahId = Number(params.id);
+  const ayahId = toPositiveInt(params.id);
   const { t } = useTranslation();
   const db = useQuranDb();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const card = useRef<View>(null);
 
-  const ayah = useQuranQuery(`ayah:${ayahId}`, (d) => getAyah(d, ayahId));
+  const ayah = useQuranQuery(ayahId ? `ayah:${ayahId}` : null, (d) => getAyah(d, ayahId!));
   const surahs = useQuranQuery('surahs', getSurahs);
   const surah = surahs?.find((s) => s.id === ayah?.surah);
 
@@ -54,7 +57,9 @@ export default function ShareSheet() {
   useEffect(() => {
     if (!ayah) return;
     let alive = true;
-    loadShareAyahs(db, firstId, lastId).then((r) => alive && setRows(r));
+    loadShareAyahs(db, firstId, lastId)
+      .then((r) => alive && setRows(r))
+      .catch(toastError);
     return () => {
       alive = false;
     };
@@ -67,6 +72,7 @@ export default function ShareSheet() {
   );
   const text = options ? formatAyahs(rows, options) : '';
 
+  if (ayahId === null || ayah === null) return <NotFoundScreen />;
   if (!ayah || !surah || !options) return <View className="flex-1 bg-surface" />;
 
   const setRange = (nextFrom: number, nextTo: number) => {
@@ -83,6 +89,8 @@ export default function ShareSheet() {
     const uri = await captureRef(card, { format: 'png', quality: 1, result: 'tmpfile' });
     await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png' });
   };
+
+  const send = () => (mode === 'text' ? shareText(text) : shareImage()).catch(toastError);
 
   return (
     <ScrollView
@@ -156,13 +164,14 @@ export default function ShareSheet() {
 
       <View className="mt-6 flex-row gap-3">
         {mode === 'text' ? (
-          <Button variant="quiet" label={t('share.copy')} onPress={() => copyText(text, t('share.copied'))} className="flex-1" />
+          <Button
+            variant="quiet"
+            label={t('share.copy')}
+            onPress={() => copyText(text, t('share.copied')).catch(toastError)}
+            className="flex-1"
+          />
         ) : null}
-        <Button
-          label={t('share.send')}
-          onPress={() => (mode === 'text' ? shareText(text) : shareImage().catch((err) => console.warn('Image share failed', err)))}
-          className="flex-1"
-        />
+        <Button label={t('share.send')} onPress={send} className="flex-1" />
       </View>
     </ScrollView>
   );

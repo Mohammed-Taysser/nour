@@ -4,6 +4,8 @@ import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
+import i18n from '@/i18n';
+
 import { Text } from './Text';
 
 type ToastState = { message: string | null; key: number; show: (message: string) => void; hide: () => void };
@@ -16,6 +18,12 @@ export const useToast = create<ToastState>((set) => ({
 }));
 
 export const toast = (message: string) => useToast.getState().show(message);
+
+/** For a user action that failed: logs the error and tells the user, without crashing. */
+export function toastError(err: unknown) {
+  console.warn('Action failed', err);
+  toast(i18n.t('errors.actionFailed'));
+}
 
 /** A small, unobtrusive confirmation pill near the bottom of the screen. */
 export function ToastHost() {

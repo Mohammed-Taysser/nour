@@ -7,6 +7,7 @@ import type { Surah } from '@/db/types';
 import { formatNumber } from '@/i18n';
 import { isAppRTL } from '@/i18n/direction';
 import { useColors } from '@/theme/useTheme';
+import { Button } from '@/ui/Button';
 
 import { pageGeometry } from './layout';
 import { pageFontFamily, usePageFont } from './pageFonts';
@@ -43,7 +44,7 @@ export const MushafPage = memo(function MushafPage({
 }: Props) {
   const c = useColors();
   const { t } = useTranslation();
-  const fontReady = usePageFont(page);
+  const font = usePageFont(page);
   const geo = pageGeometry(width, height, data?.info.max_line_em ?? 16);
   const family = pageFontFamily(page);
   const opening = page <= 2;
@@ -70,7 +71,13 @@ export const MushafPage = memo(function MushafPage({
           height: geo.lineHeight * 15,
           justifyContent: opening ? 'center' : 'flex-start',
         }}>
-        {data && fontReady
+        {font.failed ? (
+          <View className="flex-1 items-center justify-center gap-4">
+            <Text className="font-ui text-[15px] text-muted">{t('errors.pageFont')}</Text>
+            <Button variant="quiet" label={t('errors.retry')} onPress={font.retry} />
+          </View>
+        ) : null}
+        {data && font.ready
           ? data.lines.map((line) => {
               if (line.type === 'surah_name') {
                 return (

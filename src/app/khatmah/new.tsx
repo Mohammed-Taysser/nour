@@ -15,7 +15,7 @@ import { useColors } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Segmented } from '@/ui/Segmented';
 import { Text } from '@/ui/Text';
-import { toast } from '@/ui/Toast';
+import { toast, toastError } from '@/ui/Toast';
 
 const DURATIONS = [7, 15, 30, 60, 90, 180, 365];
 const TIMES = ['05:00', '07:00', '13:00', '17:00', '20:00', '22:00'];
@@ -31,6 +31,7 @@ export default function NewKhatmah() {
   const [days, setDays] = useState(30);
   const [start, setStart] = useState<Start>('beginning');
   const [reminder, setReminder] = useState<string | null>('20:00');
+  const [creating, setCreating] = useState(false);
 
   const startPage = start === 'lastRead' && lastRead ? lastRead.page : 1;
   const pages = 604 - startPage + 1;
@@ -38,8 +39,17 @@ export default function NewKhatmah() {
   const ends = endDateFor(toDateKey(), days);
 
   const create = async () => {
-    const reminderOk = await createPlan({ days, startPage, reminderTime: reminder });
-    if (!reminderOk) toast(t('khatmah.notificationsDenied'));
+    // Asking for notification permission can take a while; ignore further taps.
+    if (creating) return;
+    setCreating(true);
+    try {
+      const reminderOk = await createPlan({ days, startPage, reminderTime: reminder });
+      if (!reminderOk) toast(t('khatmah.notificationsDenied'));
+    } catch (err) {
+      // The plan is saved before the reminder is scheduled, so this is
+      // usually only the reminder failing; close the sheet either way.
+      toastError(err);
+    }
     router.back();
   };
 
@@ -104,7 +114,7 @@ export default function NewKhatmah() {
         </Text>
       </View>
 
-      <Button label={t('khatmah.create')} onPress={create} className="mt-6" />
+      <Button label={t('khatmah.create')} onPress={create} disabled={creating} className="mt-6" />
     </ScrollView>
   );
 }

@@ -26,8 +26,10 @@ import { recordPageVisit } from '@/features/reading/progress';
 import { formatNumber } from '@/i18n';
 import { isAppRTL } from '@/i18n/direction';
 import { useSettings } from '@/stores/settings';
+import { toPositiveInt } from '@/lib/params';
 import { useColors } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
+import { goBackOrHome } from '@/ui/MessageScreen';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 
@@ -47,7 +49,7 @@ export default function MushafScreen() {
   const surahs = useQuranQuery('surahs', getSurahs) ?? EMPTY;
 
   const [current, setCurrent] = useState(initialPage);
-  const [selected, setSelected] = useState<number | null>(params.ayah ? Number(params.ayah) : null);
+  const [selected, setSelected] = useState<number | null>(toPositiveInt(params.ayah));
   const [chrome, setChrome] = useState(false);
   const previous = useRef<number | null>(null);
   const listRef = useRef<FlatList<number>>(null);
@@ -72,7 +74,11 @@ export default function MushafScreen() {
       prefetchQuranQuery(db, pageKey(p), (d) => getMushafPage(d, p));
     }
     const timer = setTimeout(() => {
-      getMushafPage(db, current).then((d) => recordPageVisit(current, d.info.first_ayah, previous.current));
+      const from = previous.current;
+      getMushafPage(db, current)
+        .then((d) => recordPageVisit(current, d.info.first_ayah, from))
+        // Saving progress happens in the background; reading carries on.
+        .catch((err) => console.warn(`Could not record the visit to page ${current}`, err));
       previous.current = current;
     }, 700);
     return () => clearTimeout(timer);
@@ -203,7 +209,7 @@ function Chrome({ page, surahs, colors, insetsTop, insetsBottom, t }: ChromeProp
         exiting={FadeOut.duration(150)}
         className="absolute inset-x-0 top-0 flex-row items-center gap-1 border-b border-line bg-surface px-2 pb-1"
         style={{ paddingTop: insetsTop }}>
-        <IconButton icon={<Back size={24} color={colors.ink} strokeWidth={1.6} />} label={t('common.close')} onPress={() => router.back()} />
+        <IconButton icon={<Back size={24} color={colors.ink} strokeWidth={1.6} />} label={t('common.close')} onPress={goBackOrHome} />
         <View className="flex-1">
           <Text variant="heading" numberOfLines={1}>
             {surah ? t('common.surah', { name: surah.name_ar }) : ''}

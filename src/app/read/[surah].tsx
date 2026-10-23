@@ -12,15 +12,17 @@ import { Basmala, SurahHeader } from '@/features/mushaf/SurahHeader';
 import { isAppRTL } from '@/i18n/direction';
 import { useSettings } from '@/stores/settings';
 import { FONTS } from '@/theme/tokens';
+import { toPositiveInt } from '@/lib/params';
 import { useColors } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
+import { goBackOrHome, NotFoundScreen } from '@/ui/MessageScreen';
 import { Text } from '@/ui/Text';
 
 /** Ayah-by-ayah reading with optional English translation. */
 export default function SurahReader() {
   const params = useLocalSearchParams<{ surah: string; ayah?: string }>();
-  const surahId = Number(params.surah);
-  const targetAyahId = params.ayah ? Number(params.ayah) : null;
+  const surahId = toPositiveInt(params.surah);
+  const targetAyahId = toPositiveInt(params.ayah);
   const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -30,7 +32,7 @@ export default function SurahReader() {
 
   const surahs = useQuranQuery('surahs', getSurahs);
   const surah = surahs?.find((s) => s.id === surahId);
-  const ayahs = useQuranQuery(`surah-ayahs:${surahId}`, (db) => getSurahAyahs(db, surahId));
+  const ayahs = useQuranQuery(surahId ? `surah-ayahs:${surahId}` : null, (db) => getSurahAyahs(db, surahId!));
   const translations = useQuranQuery(
     showTranslation && ayahs?.length ? `translations:${surahId}` : null,
     (db) => getTranslations(db, ayahs![0].id, ayahs![ayahs!.length - 1].id),
@@ -80,10 +82,12 @@ export default function SurahReader() {
 
   const Back = isAppRTL() ? ChevronRight : ChevronLeft;
 
+  if (surahId === null || (surahs && !surah)) return <NotFoundScreen />;
+
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center gap-1 border-b border-line px-2 pb-1">
-        <IconButton icon={<Back size={24} color={colors.ink} strokeWidth={1.6} />} label={t('common.close')} onPress={() => router.back()} />
+        <IconButton icon={<Back size={24} color={colors.ink} strokeWidth={1.6} />} label={t('common.close')} onPress={goBackOrHome} />
         <View className="flex-1">
           <Text variant="heading">{surah ? t('common.surah', { name: surah.name_ar }) : ''}</Text>
           <Text variant="caption">

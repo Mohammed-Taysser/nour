@@ -8,20 +8,23 @@ import {
 } from '@expo-google-fonts/ibm-plex-sans-arabic';
 import { reloadAppAsync } from 'expo';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Suspense, useEffect, useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { QuranDbProvider } from '@/db/QuranDb';
+import { clearQuranQueryErrors } from '@/db/useQuranQuery';
 import { startKhatmahTracking } from '@/features/khatmah/khatmah';
 import { applyDirection } from '@/i18n/direction';
 import { useSettings } from '@/stores/settings';
 import { ThemeController } from '@/theme/ThemeController';
 import { FONTS } from '@/theme/tokens';
 import { useColors } from '@/theme/useTheme';
+import { MessageScreen } from '@/ui/MessageScreen';
 import { ToastHost } from '@/ui/Toast';
 
 SplashScreen.preventAutoHideAsync();
@@ -56,13 +59,15 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS === 'web') applyDirection(language);
   }, [language]);
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     [FONTS.ui]: IBMPlexSansArabic_400Regular,
     [FONTS.uiMedium]: IBMPlexSansArabic_500Medium,
     [FONTS.uiSemibold]: IBMPlexSansArabic_600SemiBold,
     [FONTS.quran]: require('../../assets/fonts/UthmanicHafs.ttf'),
   });
 
+  // Without this the splash screen would stay up forever; the boundary below shows it.
+  if (fontError) throw fontError;
   if (!fontsLoaded || !hydrated) return null;
 
   return (
@@ -81,6 +86,7 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="mushaf/[page]" options={{ animation: 'fade', gestureEnabled: false }} />
               <Stack.Screen name="read/[surah]" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="bookmarks" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen
                 name="ayah/[id]"
                 options={{
@@ -126,4 +132,30 @@ function HideSplash() {
     SplashScreen.hideAsync();
   }, []);
   return null;
+}
+
+/**
+ * Catches anything the app throws while rendering: a font or the database
+ * failing to load, a failed Quran query. Rendered in place of the root layout,
+ * so it hides the splash screen itself.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const { t } = useTranslation();
+  useEffect(() => {
+    console.warn('Unhandled render error', error);
+    SplashScreen.hideAsync().catch(() => {});
+  }, [error]);
+  return (
+    <MessageScreen
+      title={t('errors.title')}
+      body={t('errors.body')}
+      action={{
+        label: t('errors.retry'),
+        onPress: () => {
+          clearQuranQueryErrors();
+          retry();
+        },
+      }}
+    />
+  );
 }

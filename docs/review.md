@@ -30,6 +30,8 @@ Worth keeping:
 ### H1. A Khatmah can never be completed by reading
 `src/features/khatmah/khatmah.ts:68-83, 115-123`
 
+> **Status: fixed.** The rule now lives in `progressAfterVisit` (`planner.ts`), tested in `planner.test.ts` and `khatmah.test.ts`. While fixing it, a worse bug turned up (H7): page turns never reached the tracker at all.
+
 `advanceTo` only completes the plan when `nextPage > plan.end_page` (605). Reader tracking only advances when the reader moves from `current_page` to `current_page + 1`, and the highest page that can be visited is 604. So reading the last page sets `current_page = 604` and the plan never completes. The day's portion doesn't complete either when it ends on page 604, because that needs `nextPage > today.to_page`. The only way to finish is the "أتممت الورد" button.
 
 **Fix:** treat a visit to `end_page` that has settled for a while (or a "finished" action at the end of the Mushaf) as reading `end_page`. In other words, advance to `end_page + 1` when `page === end_page && previous === end_page - 1`. Add a test for it (see M14).
@@ -37,11 +39,21 @@ Worth keeping:
 ### H2. Bookmarks after the 12th cannot be reached
 `src/app/(tabs)/index.tsx:94`
 
+> **Status: fixed.** There's a new `src/app/bookmarks.tsx` screen, and Home links to it when there are more than 12 bookmarks.
+
 Home renders `bookmarks.slice(0, 12)`, and there is no bookmarks screen or "see all" link. Anything older than the 12 newest bookmarks still exists but can't be seen, opened or deleted.
 
 **Fix:** add a bookmarks route (a list of every bookmark, grouped by page or ayah), and a "show all" row on Home when there are more than 12.
 
 ### H3. Failures turn into blank or stuck screens
+
+> **Status: fixed.**
+> - `useQuranQuery` throws failed queries to the root `ErrorBoundary`, which offers a retry.
+> - Font errors are thrown to the same boundary, and it hides the splash screen.
+> - Routes validate their params with `toPositiveInt` and show `NotFoundScreen` when they're invalid.
+> - A Mushaf page whose font fails to load shows a retry button.
+>
+> Turning the boundary on also exposed H8, a crash that had been hidden until now.
 - `src/db/useQuranQuery.ts:28`: a failed query is logged with `console.warn` and dropped. No error state is exposed and nothing retries (the effect deps don't change), so the screen shows nothing forever.
 - `src/app/_layout.tsx:59-66`: the error from `useFonts` is ignored. If a font fails to load, `fontsLoaded` stays false, the layout returns `null`, and **the splash screen never hides**.
 - There is no `export function ErrorBoundary` in any layout. `QuranDbProvider` uses `useSuspense`, so an error while copying or opening the DB, or any render error, crashes to a red screen in development or a white screen in release.
@@ -91,6 +103,12 @@ So an upstream change, or a compromised mirror, can change the Mushaf layout, fo
 - Hash every file the build reads.
 
 ### H6. Unhandled promise rejections in user actions
+
+> **Status: fixed.**
+> - Every site below catches its errors and shows `toastError`.
+> - Search clears stale results when it fails.
+> - The new-plan button ignores repeat taps while a plan is being created (part of M11).
+
 None of these catch errors. On failure, nothing happens and the error is only logged as an unhandled rejection:
 
 | Where | Call |
@@ -103,6 +121,25 @@ None of these catch errors. On failure, nothing happens and the error is only lo
 | `src/app/(tabs)/khatmah.tsx:58-61` | `updateReminder` (same path) |
 
 **Fix:** wrap these in `try/catch` and show a toast. Consider a small `safeAsync` helper.
+
+### H7. Reading pages never advanced the Khatmah
+`src/app/mushaf/[page].tsx:74-77`, found while fixing H1
+
+> **Status: fixed.**
+
+```ts
+getMushafPage(db, current).then((d) => recordPageVisit(current, d.info.first_ayah, previous.current));
+previous.current = current;
+```
+
+The `.then` callback always runs after the next line, so `previous.current` had already become `current`. Every visit was recorded as coming *from the same page*, and the tracker's "turned from `current_page` to the next page" check could never pass. Progress only ever moved with the "أتممت الورد" button. The fix captures `previous` before the async call. This is in a route component and isn't unit-tested; the tracking rule it feeds is.
+
+### H8. Home crashed on a fresh install
+`src/app/(tabs)/index.tsx:35`, found while testing H3 in the web preview
+
+> **Status: fixed.**
+
+`getPageInfo(db, lastRead!.page)` inside the query callback led the React Compiler to treat `lastRead` as never null. It memoized the component on `lastRead.page`, so with no last-read position (the first launch) Home threw `Cannot read properties of null (reading 'page')`. There was no error boundary before, so this was a blank screen. Home now reads `lastPage` once as a plain number. Watch for `x!.prop` inside closures in compiled components; this was the only one in the bundle.
 
 ---
 
@@ -348,6 +385,11 @@ The ayah is `selectable`, so a system copy gives `text_hafs`, including the NBSP
 - There's no `eas.json` even though `app.json` has an EAS `projectId`. iOS also doesn't set `ios.config.usesNonExemptEncryption: false`, so App Store Connect asks about encryption on every build.
 - `src/uniwind-types.d.ts` is generated but committed, while the other generated files are git-ignored. That's fine, but say so in the docs.
 
+### L14. expo-sqlite on web truncates sync results over 255 bytes
+`node_modules/expo-sqlite/web/WorkerChannel.ts:43`, found while testing H2 in the web preview
+
+`resultArray.set(new Uint32Array([length]), 0)` writes the result length into a `Uint8Array`, which keeps only the low byte. Any synchronous query result longer than 255 bytes comes back as truncated JSON. That's the bookmarks list with a handful of entries, for example. This is an upstream bug that only affects the web preview; native builds don't use this code path. Report it to expo/expo; until it's fixed, larger user data can't be tested on web.
+
 ---
 
 ## Enhancements
@@ -400,7 +442,7 @@ The ayah is `selectable`, so a system copy gives `text_hafs`, including the NBSP
 
 ## Suggested fix order
 
-1. **H1, H2, H3, H6:** user-facing bugs and dead ends, all small and local.
+1. ~~**H1, H2, H3, H6:** user-facing bugs and dead ends~~ Done, along with H7 and H8.
 2. **M1, M2, M3, M5:** Khatmah correctness and page-turn cost. Test them as part of the work (M14).
 3. **M6, M7:** Quran text invariants.
 4. **H5:** enforce source hashes and pin URLs before the next data refresh.

@@ -12,16 +12,19 @@ import { toggleAyahBookmark, useAyahBookmarked } from '@/features/bookmarks/book
 import { buildShareText, copyText, shareText, SINGLE_DEFAULTS } from '@/features/share/actions';
 import { useSettings } from '@/stores/settings';
 import { FONTS } from '@/theme/tokens';
+import { toPositiveInt } from '@/lib/params';
 import { useColors } from '@/theme/useTheme';
+import { NotFoundScreen } from '@/ui/MessageScreen';
 import { Segmented } from '@/ui/Segmented';
 import { Text } from '@/ui/Text';
+import { toastError } from '@/ui/Toast';
 
 type Tab = 'tafsir' | 'translation';
 
 /** Ayah sheet: the ayah, quick actions, and its tafsir or translation. */
 export default function AyahSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const ayahId = Number(id);
+  const ayahId = toPositiveInt(id);
   const { t } = useTranslation();
   const db = useQuranDb();
   const colors = useColors();
@@ -29,19 +32,22 @@ export default function AyahSheet() {
   const language = useSettings((s) => s.language);
   const [tab, setTab] = useState<Tab>(language === 'en' ? 'translation' : 'tafsir');
 
-  const ayah = useQuranQuery(`ayah:${ayahId}`, (d) => getAyah(d, ayahId));
+  const ayah = useQuranQuery(ayahId ? `ayah:${ayahId}` : null, (d) => getAyah(d, ayahId!));
   const surahs = useQuranQuery('surahs', getSurahs);
-  const tafsir = useQuranQuery(`tafsir:${ayahId}`, (d) => getTafsir(d, ayahId));
-  const translation = useQuranQuery(`translation:${ayahId}`, (d) => getTranslation(d, ayahId));
-  const bookmarked = useAyahBookmarked(ayahId);
+  const tafsir = useQuranQuery(ayahId ? `tafsir:${ayahId}` : null, (d) => getTafsir(d, ayahId!));
+  const translation = useQuranQuery(ayahId ? `translation:${ayahId}` : null, (d) => getTranslation(d, ayahId!));
+  const bookmarked = useAyahBookmarked(ayahId ?? 0);
   const surah = surahs?.find((s) => s.id === ayah?.surah);
 
+  if (ayahId === null || ayah === null) return <NotFoundScreen />;
   if (!ayah || !surah) return <View className="flex-1 bg-surface" />;
 
   const single = { firstId: ayahId, lastId: ayahId, ...SINGLE_DEFAULTS };
+  const withText = (action: (text: string) => Promise<void>) => () =>
+    buildShareText(db, surah, single).then(action).catch(toastError);
   const actions: { icon: LucideIcon; label: string; active?: boolean; onPress: () => void }[] = [
-    { icon: Copy, label: t('ayah.copy'), onPress: async () => copyText(await buildShareText(db, surah, single)) },
-    { icon: Share2, label: t('ayah.share'), onPress: async () => shareText(await buildShareText(db, surah, single)) },
+    { icon: Copy, label: t('ayah.copy'), onPress: withText((text) => copyText(text)) },
+    { icon: Share2, label: t('ayah.share'), onPress: withText(shareText) },
     {
       icon: ImageIcon,
       label: t('ayah.image'),

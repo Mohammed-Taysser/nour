@@ -15,7 +15,7 @@ import { Progress } from '@/ui/Progress';
 import { Row } from '@/ui/Row';
 import { Screen, Section } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { toast } from '@/ui/Toast';
+import { toast, toastError } from '@/ui/Toast';
 
 const openPage = (page: number) => router.push({ pathname: '/mushaf/[page]', params: { page: String(page) } });
 
@@ -56,8 +56,12 @@ export default function KhatmahScreen() {
   };
 
   const toggleReminder = async () => {
-    const ok = await updateReminder(plan, plan.reminder_time ? null : '20:00');
-    if (!ok) toast(t('khatmah.notificationsDenied'));
+    try {
+      const ok = await updateReminder(plan, plan.reminder_time ? null : '20:00');
+      if (!ok) toast(t('khatmah.notificationsDenied'));
+    } catch (err) {
+      toastError(err);
+    }
   };
 
   return (

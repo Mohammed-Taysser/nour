@@ -24,6 +24,7 @@ src/
     share/[id].tsx          share sheet: range, options, text/image
     read/[surah].tsx        ayah-by-ayah reader with optional translation
     khatmah/new.tsx         new Khatmah plan (form sheet)
+    bookmarks.tsx           every bookmark (Home shows the newest 12)
   db/
     QuranDb.tsx             SQLiteProvider for the bundled DB (versioned file name)
     quran.ts, types.ts      read-only queries
@@ -34,11 +35,11 @@ src/
     search/                 query parser, FTS ranking, highlighting
     share/                  text formatting + copy/share actions
     khatmah/                planner (pure), plans store, daily reminder
-    bookmarks/, reading/    bookmarks; last-read + reading log + page-visit events
+    bookmarks/, reading/    bookmarks (+ BookmarkRow); last-read + reading log + page-visit events
   lib/                      arabic normalization, dates, formatting
   i18n/                     i18next setup, direction handling, locales/*.json
   theme/                    tokens (JS mirror of CSS vars), ThemeController, useColors
-  ui/                       Text, Screen/Section, Row, Button, Segmented, Toggle, Progress, Ornament, Toast
+  ui/                       Text, Screen/Section, Row, Button, Segmented, Toggle, Progress, Ornament, Toast, MessageScreen
 scripts/data/               fetch, build, sources list, README table generator
 ```
 
@@ -46,6 +47,7 @@ scripts/data/               fetch, build, sources list, README table generator
 
 - **Quran data** goes through `useQuranQuery(key, db => query)`. Results are cached by key for the app's lifetime, so revisiting a page renders instantly, and the reader prefetches its neighbours.
 - **User data** uses small synchronous queries on `user.db` via `useUserData(key, fn)`. Every write calls `notify()`, and subscribed hooks re-run.
+- **Errors:** a failed Quran query is thrown from `useQuranQuery`, and the root layout's `ErrorBoundary` shows it with a retry. Routes validate their params with `toPositiveInt` (`src/lib/params.ts`) and show `NotFoundScreen` for anything invalid. User actions that can fail (copy, share, search, reminders) catch their errors and call `toastError`.
 - **Settings** live in a zustand store persisted to the kv-store. On native the storage is synchronous, so theme and language are correct on the first frame.
 - **Reading events:** the reader calls `recordPageVisit`, which saves last-read, writes `reading_log` and emits `onPageVisit`. Khatmah tracking subscribes to `onPageVisit`.
 
@@ -67,7 +69,7 @@ Migrations are an ordered list in `src/db/user.ts`, tracked with `PRAGMA user_ve
 - **Today's portion** is the remaining pages ÷ remaining days, starting at `current_page`, so a missed day spreads over the days left.
 - **Pace** is pages read minus the pages an even schedule expects by the start of today.
 - **Streak** counts consecutive days with a finished portion, ending today or yesterday.
-- **Progress** advances when the reader turns from `current_page` to the next page, or when the user taps "أتممت الورد". Jumping around does not count.
+- **Progress** advances when the reader turns from `current_page` to the next page, or when the user taps "أتممت الورد". The last page has no next page, so arriving there in order, or settling on it when it is `current_page`, finishes the plan. Jumping around does not count. The rule is `progressAfterVisit` in the planner.
 - **Reminders** are one repeating daily *local* notification (`expo-notifications`). No server or push token is involved.
 
 ## Direction and language

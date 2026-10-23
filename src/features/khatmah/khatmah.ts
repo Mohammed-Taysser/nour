@@ -2,7 +2,7 @@ import { getUserDb, notify, useUserData } from '@/db/user';
 import { toDateKey, type DateKey } from '@/lib/dates';
 import { onPageVisit } from '@/features/reading/progress';
 
-import { endDateFor, todayRange, type PageRange } from './planner';
+import { endDateFor, progressAfterVisit, todayRange, type PageRange } from './planner';
 import { setDailyReminder } from './reminders';
 
 export type Plan = {
@@ -109,16 +109,17 @@ export function completedPlans(): Plan[] {
 let tracking = false;
 
 /**
- * Turning pages forward in order counts as reading: moving from the plan's
- * next page to the one after marks it read. Jumping around does not.
+ * Turning pages forward in order counts as reading (see `progressAfterVisit`).
+ * Jumping around does not.
  */
 export function startKhatmahTracking() {
   if (tracking) return;
   tracking = true;
   onPageVisit((page, previous) => {
     const plan = getActivePlan();
-    if (!plan || plan.completed_at || previous === null) return;
-    if (previous === plan.current_page && page === previous + 1) advanceTo(plan, page);
+    if (!plan || plan.completed_at) return;
+    const next = progressAfterVisit(plan, page, previous);
+    if (next !== null) advanceTo(plan, next);
   });
 }
 

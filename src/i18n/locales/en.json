@@ -53,6 +53,7 @@
     "noPlanHint": "Choose how long your Khatmah should take and we split it into pages per day.",
     "createPlan": "Start a Khatmah",
     "bookmarks": "Bookmarks",
+    "allBookmarks": "All bookmarks ({{count, num}})",
     "noBookmarks": "Pages and ayahs you save will appear here."
   },
   "index": {
@@ -179,5 +180,15 @@
     "sourcesHint": "Mushaf text and fonts by the King Fahd Glorious Quran Printing Complex, via the Quranic Universal Library (QUL) and Quran.com.",
     "offline": "The app works fully without an internet connection.",
     "version": "Version {{v}}"
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "body": "An unexpected error occurred. Please try again.",
+    "retry": "Try again",
+    "notFound": "Not found",
+    "notFoundBody": "This link may be wrong.",
+    "goBack": "Go back",
+    "actionFailed": "That didn't work. Please try again.",
+    "pageFont": "This page's font could not be loaded."
   }
 }

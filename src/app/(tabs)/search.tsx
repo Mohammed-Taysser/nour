@@ -13,6 +13,7 @@ import { NumberStar } from '@/ui/Ornament';
 import { Row } from '@/ui/Row';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
+import { toastError } from '@/ui/Toast';
 
 const PAGE_SIZE = 40;
 const EXAMPLES = ['الحمد لله', '٢:٢٥٥', 'الكهف', 'جزء ٣٠', 'يا أيها الذين آمنوا', 'mercy'];
@@ -35,7 +36,14 @@ export default function SearchScreen() {
   useEffect(() => {
     let alive = true;
     const timer = setTimeout(() => {
-      searchAyahs(db, query, limit).then((r) => alive && setResult(r));
+      searchAyahs(db, query, limit)
+        .then((r) => alive && setResult(r))
+        .catch((err) => {
+          if (!alive) return;
+          // Drop the previous query's results rather than show them for this one.
+          setResult(null);
+          toastError(err);
+        });
     }, 180);
     return () => {
       alive = false;

@@ -1,4 +1,4 @@
-import { endDateFor, pace, pagesPerDay, streak, todayRange, type PlanShape } from '../planner';
+import { endDateFor, pace, pagesPerDay, progressAfterVisit, streak, todayRange, type PlanShape } from '../planner';
 
 const plan = (over: Partial<PlanShape> = {}): PlanShape => ({
   start_date: '2026-10-01',
@@ -38,6 +38,26 @@ describe('planner', () => {
     expect(pace(plan(), '2026-10-01')).toBe(0);
     expect(pace(plan({ current_page: 41 }), '2026-10-02')).toBe(20); // 40 read, 20 expected
     expect(pace(plan({ current_page: 11 }), '2026-10-03')).toBe(-30); // 10 read, 40 expected
+  });
+
+  it('counts turning from the next unread page to the one after', () => {
+    expect(progressAfterVisit(plan({ current_page: 10 }), 11, 10)).toBe(11);
+    expect(progressAfterVisit(plan({ current_page: 10 }), 12, 10)).toBeNull(); // skipped a page
+    expect(progressAfterVisit(plan({ current_page: 10 }), 11, 9)).toBeNull(); // not from the next unread page
+    expect(progressAfterVisit(plan({ current_page: 10 }), 10, null)).toBeNull(); // just opened
+  });
+
+  it('finishes the plan on its last page', () => {
+    // Arriving at the last page in order reads it too: there is no page after it.
+    expect(progressAfterVisit(plan({ current_page: 603 }), 604, 603)).toBe(605);
+    // Settling on the last page when it is the next unread page, even right after opening.
+    expect(progressAfterVisit(plan({ current_page: 604 }), 604, null)).toBe(605);
+    expect(progressAfterVisit(plan({ current_page: 604 }), 604, 603)).toBe(605);
+    // A plan ending earlier finishes on its own last page.
+    expect(progressAfterVisit(plan({ end_page: 20, current_page: 19 }), 20, 19)).toBe(21);
+    // Jumping to the last page does not finish the plan.
+    expect(progressAfterVisit(plan({ current_page: 500 }), 604, null)).toBeNull();
+    expect(progressAfterVisit(plan({ current_page: 605 }), 604, 603)).toBeNull();
   });
 
   it('counts a streak ending today or yesterday', () => {
