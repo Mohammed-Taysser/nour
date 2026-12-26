@@ -71,7 +71,10 @@
     "data:build": "tsx scripts/data/build.ts",
     "uniwind:types": "uniwind generate-artifacts --css ./src/global.css --theme paper --theme sepia --theme night --dts ./src/uniwind-types.d.ts",
     "i18n:check": "tsx scripts/check-i18n.ts",
-    "docs:sources": "tsx scripts/data/sources-table.ts"
+    "docs:sources": "tsx scripts/data/sources-table.ts",
+    "agents:check": "node scripts/check-agent-setup.mjs",
+    "verify": "node scripts/verify.mjs",
+    "prepare": "node scripts/setup-git-hooks.mjs"
   },
   "private": true,
   "jest": {
