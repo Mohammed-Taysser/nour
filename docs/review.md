@@ -14,7 +14,7 @@ Severity:
 
 Worth keeping:
 
-- **Clear invariants**, written down in CLAUDE.md and the docs and mostly respected.
+- **Clear invariants**, written down in AGENTS.md and the docs and mostly respected.
 - **Pure, tested core logic:** the planner, normalization, the query parser and share formatting.
 - **One normalization module** shared by the build and the app.
 - **Content-hashed DB file name**, so a data update replaces the on-device copy cleanly.
@@ -273,7 +273,7 @@ When the reader is opened directly (a `nour://mushaf/50` deep link, or a future 
 ## Low and conventions
 
 ### L1. SQL outside the db layer
-CLAUDE.md puts read-only queries in `src/db/quran.ts`, but:
+AGENTS.md puts read-only queries in `src/db/quran.ts`, but:
 
 - `src/app/(tabs)/surahs.tsx:27-32` has an inline juz-start query in a route file.
 - `src/features/share/actions.ts:24-31` repeats `getTranslations` and adds a tafsir range query.
